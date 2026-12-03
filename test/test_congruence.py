@@ -67,7 +67,10 @@ class TestNetworkCongruenceCheck:
         )
         (assert (>= X1[0] 0.0))
         """
-        vnnlib.query.parse_query_string(content)  # Should not raise an error
+        query = vnnlib.query.parse_query_string(content)
+        assert query.networks[1].isomorphic_to == "net1"
+        with pytest.warns(DeprecationWarning, match="use Network.isomorphic_to instead"):
+            assert query.networks[1].isometric_to == "net1"
 
     # Test Congruence Mismatches ------------------------------------------------------------------
 

@@ -265,7 +265,6 @@ PYBIND11_MODULE(_core, m) {
 			if (d.symbol->onnxName.empty()) return py::none();
 			return py::str(d.symbol->onnxName);
 		})
-		.def_property_readonly("initialized", [](const TInputDefinition& d){ return d.initialized; })
 		.def_property_readonly("dtype", [](const TInputDefinition& d){ return d.symbol ? d.symbol->dtype : TDataType::Unknown; })
 		.def_property_readonly("shape", [](const TInputDefinition& d){ return d.symbol ? d.symbol->shape : Shape{}; })
 		.def_property_readonly("kind",  [](const TInputDefinition& d){ return d.symbol ? d.symbol->kind : SymbolKind::Unknown; })
@@ -296,7 +295,14 @@ PYBIND11_MODULE(_core, m) {
 	// --- Network ---
 	py::class_<TNetworkDefinition, TNode>(m, "Network")
 	.def_property_readonly("name", [](const TNetworkDefinition& n){ return n.networkName; })
-	.def_property_readonly("isometric_to", [](const TNetworkDefinition& n){ return n.isometricTo; })
+	.def_property_readonly("isomorphic_to", [](const TNetworkDefinition& n){ return n.isomorphicTo; })
+	.def_property_readonly("isometric_to", [](const TNetworkDefinition& n){
+		if (PyErr_WarnEx(PyExc_DeprecationWarning,
+				"Network.isometric_to is deprecated; use Network.isomorphic_to instead.", 1) < 0) {
+			throw py::error_already_set();
+		}
+		return n.isomorphicTo;
+	})
 	.def_property_readonly("equal_to", [](const TNetworkDefinition& n){ return n.equalTo; })
 	.def_property_readonly("inputs", [](const TNetworkDefinition& n){
 		py::tuple input_tuple(n.inputs.size());
