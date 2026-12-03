@@ -1,11 +1,10 @@
-# Unreleased (up to 2026-09-07)
+# Version 1.1
 
 * Added `vnnlib.query` as the new public namespace for the Python Query API. Existing root-level Query API names remain available for backwards compatibility and emit `DeprecationWarning`.
 
-# Version 1.1
+* Added `vnnlib.solver` as a public interface to VNN-LIB compliant solvers.
 
-* Added support for VNNLIB 2.1:
-    - Added support for the initialized keyword/option in input declarations
+* Deprecated the incorrect `isometric_to` name in favour of the new corret `isomorphic_to` name.
 
 # Version 1.0.1
 
