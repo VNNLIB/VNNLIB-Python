@@ -1,10 +1,12 @@
-# Version 1.1
+# Version 1.1.0
 
 * Added `vnnlib.query` as the new public namespace for the Python Query API. Existing root-level Query API names remain available for backwards compatibility and emit `DeprecationWarning`.
 
 * Added `vnnlib.solver` as a public interface to VNN-LIB compliant solvers.
 
-* Deprecated the incorrect `isometric_to` name in favour of the new corret `isomorphic_to` name.
+* Deprecated the incorrect `isometric_to` name in favour of the new correct `isomorphic_to` name.
+
+* As per the standard, the type-checker now rejects floating point constants that aren't exactly representable in the chosen floating point type, i.e. if x is a variable with a type float32 then x < 0.1 is not a valid assertion as 0.1 cannot be precisely represented in float32.
 
 # Version 1.0.1
 
