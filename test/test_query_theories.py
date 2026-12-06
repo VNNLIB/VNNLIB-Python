@@ -275,8 +275,8 @@ class TestMultipleNodeComparisonsTheory:
             (declare-hidden H float32 [1] "hidden")
             (declare-output B float32 [1])
         )
-        (assert (<= (+ X[0] X[1]) 0.1))
-        (assert (<= Y[0] 0.1))
+        (assert (<= (+ X[0] X[1]) 0.125))
+        (assert (<= Y[0] 0.125))
         (assert (<= H[0] 0.5))
         (assert (== Y[0] A[0]))
         """
@@ -303,7 +303,7 @@ class TestMultipleNodeComparisonsTheory:
             (declare-hidden H float32 [1] "hidden")
             (declare-output B float32 [1])
         )
-        (assert (<= (+ X[0] Y[0]) 0.1))
+        (assert (<= (+ X[0] Y[0]) 0.125))
         (assert (<= H[0] A[1]))
         (assert (== B[0] H[0]))
         """
