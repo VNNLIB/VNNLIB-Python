@@ -10,12 +10,17 @@ on:
         default: false 
   release: 
     types: [published]
+  pull_request:
+  push:
+    branches:
+      - main
 
 jobs:
   build-wheels:
     name: Build wheels on multiple OS
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
@@ -28,7 +33,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install cibuildwheel
-        run: pip install cibuildwheel
+        run: pip install "cibuildwheel==4.3.5"
 
       - name: Build wheels
         run: cibuildwheel --output-dir dist
@@ -38,7 +43,11 @@ jobs:
           CIBW_ARCHS_MACOS: "x86_64 arm64"
           CIBW_ENVIRONMENT_MACOS: MACOSX_DEPLOYMENT_TARGET=10.15
           CIBW_TEST_COMMAND: "pytest -v {project}/test"
-          CIBW_TEST_REQUIRES: pytest
+          CIBW_TEST_EXTRAS: test
+          CIBW_TEST_ENVIRONMENT: VNNLIB_TEST_SOLVER=vnnlibTestSolver
+          # The wheel already ships VNNLib.dll next to _core.pyd; without
+          # --ignore-existing delvewheel only searches PATH and fails.
+          CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: "delvewheel repair --ignore-existing -w {dest_dir} -v {wheel}"
 
       - name: Upload wheels
         uses: actions/upload-artifact@v4
@@ -49,6 +58,9 @@ jobs:
   deploy:
     name: Deploy wheels to PyPI or TestPyPI
     needs: build-wheels
+    # Wheels are built on every push/PR, but only published for releases or
+    # when explicitly requested for TestPyPI via a manual run.
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_testpypi)
     runs-on: ubuntu-latest
     steps:
       - name: Download wheels
@@ -62,14 +74,14 @@ jobs:
         run: pip install twine
 
       - name: Publish to PyPI
-        if: github.event.release.prerelease == false
+        if: github.event_name == 'release' && !github.event.release.prerelease
         env:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
         run: python -m twine upload dist/*
 
       - name: Publish to Test PyPI (optional)
-        if: github.event.release.prerelease == true
+        if: (github.event_name == 'release' && github.event.release.prerelease) || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_testpypi)
         env:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.TEST_PYPI_API_TOKEN }}
