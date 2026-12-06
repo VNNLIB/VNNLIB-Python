@@ -249,9 +249,25 @@ class TestTypeChecker:
             (declare-input X float32 [1])
             (declare-output Y float32 [1])
         )
-        (assert (<= (+ X[0] 3.14) Y[0]))
+        (assert (<= (+ X[0] 3.125) Y[0]))
         """
         vnnlib.query.parse_query_string(content)  # Should not raise an error
+
+    def test_float_with_unrepresentable_float_constant(self):
+        """Test that float constants not exactly representable in the variable's type are rejected."""
+        content = """
+        (vnnlib-version <2.0>)
+        (declare-network acc
+            (declare-input X float32 [1])
+            (declare-output Y float32 [1])
+        )
+        (assert (<= (+ X[0] 0.1) Y[0]))
+        """
+        with pytest.raises(vnnlib.query.VNNLibException) as exc_info:
+            vnnlib.query.parse_query_string(content)
+
+        json_error = self._assert_error_count(exc_info, 1)
+        self._assert_error_contains(json_error, "UnrepresentableFloatConstant", "0.1")
 
     def test_int_with_int_constant(self):
         """Test that integer variables work correctly with integer constants."""
