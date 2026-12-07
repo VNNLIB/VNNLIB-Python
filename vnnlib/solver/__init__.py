@@ -12,6 +12,11 @@ from .._core import (
     VersionRange,
     OpsetRange,
     OperatorSupport,
+    SolverError,
+    SolverLaunchFailed,
+    SolverTerminatedBySignal,
+    SolverExitedWithError,
+    SolverOutputMalformed,
 )
 
 __all__ = [
@@ -28,4 +33,9 @@ __all__ = [
     "VersionRange",
     "OpsetRange",
     "OperatorSupport",
+    "SolverError",
+    "SolverLaunchFailed",
+    "SolverTerminatedBySignal",
+    "SolverExitedWithError",
+    "SolverOutputMalformed",
 ]

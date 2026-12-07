@@ -8,6 +8,27 @@ from enum import Enum
 
 class VNNLibException(Exception): ...
 
+class SolverError(VNNLibException):
+    """Raised when a solver cannot be run or its output cannot be understood."""
+    reason: str
+    """A short description of what went wrong."""
+    executable: str
+    arguments: List[str]
+    """The command that was run, to allow the failure to be reproduced."""
+    stdout: str
+    stderr: str
+    exit_code: Optional[int]
+    """For `SolverExitedWithError`, the exit code (on Windows, crashes are NTSTATUS codes)."""
+    signal: Optional[int]
+    """For `SolverTerminatedBySignal`, the signal number."""
+    output_line: Optional[int]
+    """For `SolverOutputMalformed`, the 1-based line of stdout at fault, if a particular line is at fault."""
+
+class SolverLaunchFailed(SolverError): ...
+class SolverTerminatedBySignal(SolverError): ...
+class SolverExitedWithError(SolverError): ...
+class SolverOutputMalformed(SolverError): ...
+
 
 # --- Enums / Aliases --------------------------------------------------------
 

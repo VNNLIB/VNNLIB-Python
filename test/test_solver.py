@@ -1,8 +1,16 @@
 import os
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from vnnlib.query import DType, VNNLibException
 from vnnlib.solver import (
     Solver,
+    SolverError,
+    SolverLaunchFailed,
+    SolverTerminatedBySignal,
+    SolverExitedWithError,
+    SolverOutputMalformed,
     VerificationResult,
     HiddenNodeTheory,
     MultipleInputOutputTheory,
@@ -132,8 +140,12 @@ exit_code = 7
 
     solver = Solver(get_test_solver())
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises(SolverExitedWithError) as error:
         solver.verify(str(query), {})
+
+    assert error.value.exit_code == 7
+    assert error.value.arguments == ["verify", str(query)]
+    assert "exited with code 7" in str(error.value)
 
 
 def test_verify_rejects_malformed_output(tmp_path, monkeypatch):
@@ -167,8 +179,12 @@ raw_stdout = "invalid"
 
     solver = Solver(get_test_solver())
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises(SolverOutputMalformed) as error:
         solver.verify(str(query), {})
+
+    assert error.value.output_line == 1
+    assert error.value.stdout.startswith("invalid")
+    assert "found 'invalid'" in error.value.reason
 
 
 def test_verify_rejects_abnormal_termination(tmp_path, monkeypatch):
@@ -202,15 +218,24 @@ crash = true
 
     solver = Solver(get_test_solver())
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises((SolverTerminatedBySignal, SolverExitedWithError)):
         solver.verify(str(query), {})
 
 
 def test_verify_rejects_missing_executable():
     solver = Solver("definitely-not-a-real-vnnlib-solver")
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises(SolverLaunchFailed) as error:
         solver.verify("query.vnnlib", {})
+
+    assert isinstance(error.value, SolverError)
+    assert isinstance(error.value, VNNLibException)
+    assert error.value.executable == "definitely-not-a-real-vnnlib-solver"
+    assert error.value.arguments == ["verify", "query.vnnlib"]
+    assert error.value.exit_code is None
+    assert error.value.signal is None
+    assert error.value.output_line is None
+    assert "Could not start solver 'definitely-not-a-real-vnnlib-solver'" in str(error.value)
 
 
 def test_verify_forwards_timeout(tmp_path, monkeypatch):
@@ -375,8 +400,57 @@ result = "sat"
 
     solver = Solver(get_test_solver())
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises(SolverOutputMalformed) as error:
         solver.verify(str(query), {})
+
+    assert error.value.reason == "expected an assignment after 'sat' but the output ended"
+
+
+
+def test_verify_runs_concurrently(tmp_path, monkeypatch):
+    query = tmp_path / "query.vnnlib"
+    query.write_text(
+        """
+(vnnlib-version <2.0>)
+(declare-network f
+    (declare-input X float32 [1])
+    (declare-output Y float32 [1])
+)
+(assert (<= X[0] 1.0))
+"""
+    )
+
+    config = tmp_path / "solver.toml"
+    config.write_text(
+        """
+[solver]
+name = "Test Solver"
+version = "0.1.0"
+
+[[rules]]
+match = "*"
+result = "sat"
+delay_seconds = 1
+
+[rules.assignments]
+X = [0.5]
+Y = [0.0]
+"""
+    )
+
+    monkeypatch.setenv("VNNLIB_TEST_SOLVER_CONFIG", str(config))
+
+    solver = Solver(get_test_solver())
+    calls = 4
+
+    start = time.monotonic()
+    with ThreadPoolExecutor(max_workers=calls) as pool:
+        responses = list(pool.map(lambda _: solver.verify(str(query), {}), range(calls)))
+    elapsed = time.monotonic() - start
+
+    assert all(r.status == VerificationResult.Sat for r in responses)
+    # Run serially (i.e. holding the GIL) the calls would take at least `calls` seconds
+    assert elapsed < calls - 0.5
 
 
 SUPPORTS_CONFIG = """
@@ -491,8 +565,10 @@ def test_supports_booleans(tmp_path, monkeypatch, method, expected):
 def test_supports_rejects_missing_executable():
     solver = Solver("definitely-not-a-real-vnnlib-solver")
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises(SolverLaunchFailed) as error:
         solver.supports_onnx_opset_versions()
+
+    assert error.value.arguments == ["supports", "--onnx-opset-versions"]
 
 
 def test_supports_operators(tmp_path, monkeypatch):
@@ -533,8 +609,10 @@ exit_code = 7
 """,
     )
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises(SolverExitedWithError) as error:
         solver.supports_onnx_opset_versions()
+
+    assert error.value.exit_code == 7
 
 
 def test_supports_rejects_malformed_output(tmp_path, monkeypatch):
@@ -547,8 +625,11 @@ raw_stdout = "13"
 """,
     )
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises(SolverOutputMalformed) as error:
         solver.supports_onnx_opset_versions()
+
+    assert error.value.output_line is None
+    assert "expected 2 lines" in error.value.reason
 
 
 def test_supports_rejects_abnormal_termination(tmp_path, monkeypatch):
@@ -561,5 +642,5 @@ crash = true
 """,
     )
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises((SolverTerminatedBySignal, SolverExitedWithError)):
         solver.supports_onnx_opset_versions()
