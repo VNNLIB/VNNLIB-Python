@@ -84,6 +84,10 @@ def test_verify_allows_stderr(tmp_path, monkeypatch):
 """
     )
 
+    # The test solver only returns assignments when given a model for each network
+    model = tmp_path / "model.onnx"
+    model.write_text("")
+
     config = tmp_path / "solver.toml"
     config.write_text(
         """
@@ -106,7 +110,7 @@ Y = [0.0]
 
     solver = Solver(get_test_solver())
 
-    assert solver.verify(str(query), {}).status == VerificationResult.Sat
+    assert solver.verify(str(query), {"f": str(model)}).status == VerificationResult.Sat
 
 
 def test_verify_rejects_nonzero_exit(tmp_path, monkeypatch):
@@ -420,6 +424,10 @@ def test_verify_runs_concurrently(tmp_path, monkeypatch):
 """
     )
 
+    # The test solver only returns assignments when given a model for each network
+    model = tmp_path / "model.onnx"
+    model.write_text("")
+
     config = tmp_path / "solver.toml"
     config.write_text(
         """
@@ -445,7 +453,7 @@ Y = [0.0]
 
     start = time.monotonic()
     with ThreadPoolExecutor(max_workers=calls) as pool:
-        responses = list(pool.map(lambda _: solver.verify(str(query), {}), range(calls)))
+        responses = list(pool.map(lambda _: solver.verify(str(query), {"f": str(model)}), range(calls)))
     elapsed = time.monotonic() - start
 
     assert all(r.status == VerificationResult.Sat for r in responses)
