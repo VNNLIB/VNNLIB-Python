@@ -6,6 +6,8 @@
 
 * `vnnlib.solver.Solver` methods now raise a subclass of the new `vnnlib.solver.SolverError` (itself a `VNNLibException`) describing what went wrong: `SolverLaunchFailed`, `SolverTerminatedBySignal`, `SolverExitedWithError` or `SolverOutputMalformed`. The exception carries the command that was run (`executable`, `arguments`), the solver's `stdout` and `stderr`, and the `exit_code`, `signal` or malformed `output_line` where relevant.
 
+* Wheels are now built for 32-bit (`i686`) and ARM (`aarch64`) Linux. 32-bit Windows (`win32`) wheels are no longer built.
+
 # Version 1.1.0
 
 * Added `vnnlib.query` as the new public namespace for the Python Query API. Existing root-level Query API names remain available for backwards compatibility and emit `DeprecationWarning`.
