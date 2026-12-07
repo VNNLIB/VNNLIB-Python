@@ -1,6 +1,8 @@
 from .._core import (
     Solver,
     VerificationResult,
+    VerificationResponse,
+    TensorAssignment,
     HiddenNodeTheory,
     MultipleInputOutputTheory,
     MultipleNetworkTheory,
@@ -10,11 +12,18 @@ from .._core import (
     VersionRange,
     OpsetRange,
     OperatorSupport,
+    SolverError,
+    SolverLaunchFailed,
+    SolverTerminatedBySignal,
+    SolverExitedWithError,
+    SolverOutputMalformed,
 )
 
 __all__ = [
     "Solver",
     "VerificationResult",
+    "VerificationResponse",
+    "TensorAssignment",
     "HiddenNodeTheory",
     "MultipleInputOutputTheory",
     "MultipleNetworkTheory",
@@ -24,4 +33,9 @@ __all__ = [
     "VersionRange",
     "OpsetRange",
     "OperatorSupport",
+    "SolverError",
+    "SolverLaunchFailed",
+    "SolverTerminatedBySignal",
+    "SolverExitedWithError",
+    "SolverOutputMalformed",
 ]

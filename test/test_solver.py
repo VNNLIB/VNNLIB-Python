@@ -1,8 +1,16 @@
 import os
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from vnnlib.query import DType, VNNLibException
 from vnnlib.solver import (
     Solver,
+    SolverError,
+    SolverLaunchFailed,
+    SolverTerminatedBySignal,
+    SolverExitedWithError,
+    SolverOutputMalformed,
     VerificationResult,
     HiddenNodeTheory,
     MultipleInputOutputTheory,
@@ -22,7 +30,6 @@ def get_test_solver():
 @pytest.mark.parametrize(
     "result, expected",
     [
-        ("sat", VerificationResult.Sat),
         ("unsat", VerificationResult.Unsat),
         ("unknown", VerificationResult.Unknown),
         ("timed-out", VerificationResult.TimedOut),
@@ -58,7 +65,10 @@ result = "{result}"
 
     solver = Solver(get_test_solver())
 
-    assert solver.verify(str(query), {}) == expected
+    response = solver.verify(str(query), {})
+
+    assert response.status == expected
+    assert response.assignments is None
 
 
 def test_verify_allows_stderr(tmp_path, monkeypatch):
@@ -74,6 +84,10 @@ def test_verify_allows_stderr(tmp_path, monkeypatch):
 """
     )
 
+    # The test solver only returns assignments when given a model for each network
+    model = tmp_path / "model.onnx"
+    model.write_text("")
+
     config = tmp_path / "solver.toml"
     config.write_text(
         """
@@ -85,6 +99,10 @@ version = "0.1.0"
 match = "*"
 result = "sat"
 stderr = "solver warning"
+
+[rules.assignments]
+X = [0.5]
+Y = [0.0]
 """
     )
 
@@ -92,7 +110,7 @@ stderr = "solver warning"
 
     solver = Solver(get_test_solver())
 
-    assert solver.verify(str(query), {}) == VerificationResult.Sat
+    assert solver.verify(str(query), {"f": str(model)}).status == VerificationResult.Sat
 
 
 def test_verify_rejects_nonzero_exit(tmp_path, monkeypatch):
@@ -126,8 +144,12 @@ exit_code = 7
 
     solver = Solver(get_test_solver())
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises(SolverExitedWithError) as error:
         solver.verify(str(query), {})
+
+    assert error.value.exit_code == 7
+    assert error.value.arguments == ["verify", str(query)]
+    assert "exited with code 7" in str(error.value)
 
 
 def test_verify_rejects_malformed_output(tmp_path, monkeypatch):
@@ -161,8 +183,12 @@ raw_stdout = "invalid"
 
     solver = Solver(get_test_solver())
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises(SolverOutputMalformed) as error:
         solver.verify(str(query), {})
+
+    assert error.value.output_line == 1
+    assert error.value.stdout.startswith("invalid")
+    assert "found 'invalid'" in error.value.reason
 
 
 def test_verify_rejects_abnormal_termination(tmp_path, monkeypatch):
@@ -196,15 +222,24 @@ crash = true
 
     solver = Solver(get_test_solver())
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises((SolverTerminatedBySignal, SolverExitedWithError)):
         solver.verify(str(query), {})
 
 
 def test_verify_rejects_missing_executable():
     solver = Solver("definitely-not-a-real-vnnlib-solver")
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises(SolverLaunchFailed) as error:
         solver.verify("query.vnnlib", {})
+
+    assert isinstance(error.value, SolverError)
+    assert isinstance(error.value, VNNLibException)
+    assert error.value.executable == "definitely-not-a-real-vnnlib-solver"
+    assert error.value.arguments == ["verify", "query.vnnlib"]
+    assert error.value.exit_code is None
+    assert error.value.signal is None
+    assert error.value.output_line is None
+    assert "Could not start solver 'definitely-not-a-real-vnnlib-solver'" in str(error.value)
 
 
 def test_verify_forwards_timeout(tmp_path, monkeypatch):
@@ -238,7 +273,7 @@ delay_seconds = 2
 
     solver = Solver(get_test_solver())
 
-    assert solver.verify(str(query), {}, 1) == VerificationResult.TimedOut
+    assert solver.verify(str(query), {}, 1).status == VerificationResult.TimedOut
 
 
 def test_verify_forwards_networks(tmp_path, monkeypatch):
@@ -270,6 +305,10 @@ result = "sat"
 
 [rules.model_element_types]
 X = "float32"
+
+[rules.assignments]
+X = [0.5]
+Y = [0.0]
 """
     )
 
@@ -280,10 +319,10 @@ X = "float32"
     assert solver.verify(
         str(query),
         {"f": str(model)},
-    ) == VerificationResult.Sat
+    ).status == VerificationResult.Sat
 
 
-def test_verify_ignores_assignment_output(tmp_path, monkeypatch):
+def test_verify_returns_assignments(tmp_path, monkeypatch):
     query = tmp_path / "query.vnnlib"
     query.write_text(
         """
@@ -320,10 +359,106 @@ Y = [0.0]
 
     solver = Solver(get_test_solver())
 
-    assert solver.verify(
+    response = solver.verify(
         str(query),
         {"f": str(model)},
-    ) == VerificationResult.Sat
+    )
+
+    assert response.status == VerificationResult.Sat
+    assert response.assignments is not None
+    assert [a.name for a in response.assignments] == ["X", "Y"]
+    assert [a.dtype for a in response.assignments] == [DType.F32, DType.F32]
+    assert [a.shape for a in response.assignments] == [[1], [1]]
+    assert [len(a.values) for a in response.assignments] == [1, 1]
+    assert float(response.assignments[0].values[0]) == 0.5
+    assert float(response.assignments[1].values[0]) == 0.0
+
+
+def test_verify_rejects_sat_without_assignments(tmp_path, monkeypatch):
+    query = tmp_path / "query.vnnlib"
+    query.write_text(
+        """
+(vnnlib-version <2.0>)
+(declare-network f
+    (declare-input X float32 [1])
+    (declare-output Y float32 [1])
+)
+(assert (<= X[0] 1.0))
+"""
+    )
+
+    config = tmp_path / "solver.toml"
+    config.write_text(
+        """
+[solver]
+name = "Test Solver"
+version = "0.1.0"
+
+[[rules]]
+match = "*"
+result = "sat"
+"""
+    )
+
+    monkeypatch.setenv("VNNLIB_TEST_SOLVER_CONFIG", str(config))
+
+    solver = Solver(get_test_solver())
+
+    with pytest.raises(SolverOutputMalformed) as error:
+        solver.verify(str(query), {})
+
+    assert error.value.reason == "expected an assignment after 'sat' but the output ended"
+
+
+
+def test_verify_runs_concurrently(tmp_path, monkeypatch):
+    query = tmp_path / "query.vnnlib"
+    query.write_text(
+        """
+(vnnlib-version <2.0>)
+(declare-network f
+    (declare-input X float32 [1])
+    (declare-output Y float32 [1])
+)
+(assert (<= X[0] 1.0))
+"""
+    )
+
+    # The test solver only returns assignments when given a model for each network
+    model = tmp_path / "model.onnx"
+    model.write_text("")
+
+    config = tmp_path / "solver.toml"
+    config.write_text(
+        """
+[solver]
+name = "Test Solver"
+version = "0.1.0"
+
+[[rules]]
+match = "*"
+result = "sat"
+delay_seconds = 1
+
+[rules.assignments]
+X = [0.5]
+Y = [0.0]
+"""
+    )
+
+    monkeypatch.setenv("VNNLIB_TEST_SOLVER_CONFIG", str(config))
+
+    solver = Solver(get_test_solver())
+    calls = 4
+
+    start = time.monotonic()
+    with ThreadPoolExecutor(max_workers=calls) as pool:
+        responses = list(pool.map(lambda _: solver.verify(str(query), {"f": str(model)}), range(calls)))
+    elapsed = time.monotonic() - start
+
+    assert all(r.status == VerificationResult.Sat for r in responses)
+    # Run serially (i.e. holding the GIL) the calls would take at least `calls` seconds
+    assert elapsed < calls - 0.5
 
 
 SUPPORTS_CONFIG = """
@@ -438,8 +573,10 @@ def test_supports_booleans(tmp_path, monkeypatch, method, expected):
 def test_supports_rejects_missing_executable():
     solver = Solver("definitely-not-a-real-vnnlib-solver")
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises(SolverLaunchFailed) as error:
         solver.supports_onnx_opset_versions()
+
+    assert error.value.arguments == ["supports", "--onnx-opset-versions"]
 
 
 def test_supports_operators(tmp_path, monkeypatch):
@@ -480,8 +617,10 @@ exit_code = 7
 """,
     )
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises(SolverExitedWithError) as error:
         solver.supports_onnx_opset_versions()
+
+    assert error.value.exit_code == 7
 
 
 def test_supports_rejects_malformed_output(tmp_path, monkeypatch):
@@ -494,8 +633,11 @@ raw_stdout = "13"
 """,
     )
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises(SolverOutputMalformed) as error:
         solver.supports_onnx_opset_versions()
+
+    assert error.value.output_line is None
+    assert "expected 2 lines" in error.value.reason
 
 
 def test_supports_rejects_abnormal_termination(tmp_path, monkeypatch):
@@ -508,5 +650,5 @@ crash = true
 """,
     )
 
-    with pytest.raises(VNNLibException):
+    with pytest.raises((SolverTerminatedBySignal, SolverExitedWithError)):
         solver.supports_onnx_opset_versions()

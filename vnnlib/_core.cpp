@@ -24,10 +24,55 @@ using vnnlib::query::TMultipleNetworks;
 using vnnlib::query::TMultipleNodeComparisons;
 using vnnlib::query::TArithmeticComplexity;
 
+// Python exception types for vnnlib::solver::SolverException, indexed by vnnlib::solver::SolverErrorKind.
+// Created once at module initialisation and kept alive for the lifetime of the process.
+static PyObject* solverErrorTypes[4] = {};
+
 PYBIND11_MODULE(_core, m) {
 	m.doc() = "Python bindings for VNNLib parsing and AST traversal";
 
-	py::register_exception<VNNLibException>(m, "VNNLibException");
+	auto& vnnlibException = py::register_exception<vnnlib::query::VNNLibException>(m, "VNNLibException");
+
+	// Solver failures: a base class, and a subclass for each SolverErrorKind, carrying the details of the
+	// failed run as attributes
+	PyObject* solverError = PyErr_NewExceptionWithDoc(
+		"vnnlib._core.SolverError",
+		"Raised when a solver cannot be run or its output cannot be understood.",
+		vnnlibException.ptr(), nullptr);
+	if (!solverError) throw py::error_already_set();
+	m.attr("SolverError") = py::handle(solverError);
+
+	const std::pair<vnnlib::solver::SolverErrorKind, const char*> solverErrorKinds[] = {
+		{vnnlib::solver::SolverErrorKind::LaunchFailed, "SolverLaunchFailed"},
+		{vnnlib::solver::SolverErrorKind::TerminatedBySignal, "SolverTerminatedBySignal"},
+		{vnnlib::solver::SolverErrorKind::ExitedWithError, "SolverExitedWithError"},
+		{vnnlib::solver::SolverErrorKind::OutputMalformed, "SolverOutputMalformed"},
+	};
+	for (const auto& [kind, name] : solverErrorKinds) {
+		PyObject* type = PyErr_NewException(("vnnlib._core." + std::string(name)).c_str(), solverError, nullptr);
+		if (!type) throw py::error_already_set();
+		solverErrorTypes[static_cast<size_t>(kind)] = type;
+		m.attr(name) = py::handle(type);
+	}
+
+	py::register_exception_translator([](std::exception_ptr exception) {
+		try {
+			if (exception) std::rethrow_exception(exception);
+		} catch (const vnnlib::solver::SolverException& e) {
+			const auto& details = e.details();
+			PyObject* type = solverErrorTypes[static_cast<size_t>(details.kind)];
+			py::object error = py::reinterpret_borrow<py::object>(type)(e.what());
+			error.attr("reason") = details.reason;
+			error.attr("executable") = details.executable;
+			error.attr("arguments") = details.arguments;
+			error.attr("stdout") = details.stdoutText;
+			error.attr("stderr") = details.stderrText;
+			error.attr("exit_code") = details.exitCode;
+			error.attr("signal") = details.signal;
+			error.attr("output_line") = details.outputLine;
+			PyErr_SetObject(type, error.ptr());
+		}
+	});
 
 	// Helper Types
 	py::enum_<TDataType>(m, "DType")
@@ -72,6 +117,19 @@ PYBIND11_MODULE(_core, m) {
 		.value("Unknown", vnnlib::solver::VerificationResult::Unknown)
 		.value("TimedOut", vnnlib::solver::VerificationResult::TimedOut);
 
+	py::class_<vnnlib::solver::TensorAssignment>(m, "TensorAssignment")
+		.def_property_readonly("name", [](const vnnlib::solver::TensorAssignment& a){ return a.name; })
+		.def_property_readonly("dtype", [](const vnnlib::solver::TensorAssignment& a){ return a.dtype; })
+		.def_property_readonly("shape", [](const vnnlib::solver::TensorAssignment& a){ return a.shape; })
+		.def_property_readonly("values", [](const vnnlib::solver::TensorAssignment& a){ return a.values; })
+		.def("__repr__", [](const vnnlib::solver::TensorAssignment& a){
+			return "<TensorAssignment name='" + a.name + "' values=" + std::to_string(a.values.size()) + ">";
+		});
+
+	py::class_<vnnlib::solver::VerificationResponse>(m, "VerificationResponse")
+		.def_property_readonly("status", [](const vnnlib::solver::VerificationResponse& r){ return r.status; })
+		.def_property_readonly("assignments", [](const vnnlib::solver::VerificationResponse& r){ return r.assignments; });
+
 	py::enum_<vnnlib::solver::HiddenNodeTheory>(m, "HiddenNodeTheory")
 		.value("NH", vnnlib::solver::HiddenNodeTheory::NH)
 		.value("H", vnnlib::solver::HiddenNodeTheory::H);
@@ -114,23 +172,28 @@ PYBIND11_MODULE(_core, m) {
 		.def_property_readonly("name", [](const vnnlib::solver::OperatorSupport& support){ return support.name; })
 		.def_property_readonly("element_types", [](const vnnlib::solver::OperatorSupport& support){ return support.elementTypes; });
 
+	// Every Solver method runs the solver as a child process, which can take a long time and touches no
+	// Python state, so the GIL is released to let other threads run meanwhile.
+	using release_gil = py::call_guard<py::gil_scoped_release>;
+
 	py::class_<vnnlib::solver::Solver>(m, "Solver")
 		.def(py::init<const std::string&>(), py::arg("executable"))
 		.def("verify", &vnnlib::solver::Solver::verify,
 			py::arg("query"),
 			py::arg("networks"),
-			py::arg("timeout") = std::nullopt)
-		.def("supports_onnx_opset_versions", &vnnlib::solver::Solver::supportsOnnxOpsetVersions)
-		.def("supports_onnx_element_types", &vnnlib::solver::Solver::supportsOnnxElementTypes)
-		.def("supports_onnx_operators", &vnnlib::solver::Solver::supportsOnnxOperators)
-		.def("supports_vnnlib_versions", &vnnlib::solver::Solver::supportsVNNLibVersions)
-		.def("supports_hidden_node_theories", &vnnlib::solver::Solver::supportsHiddenNodeTheories)
-		.def("supports_multiple_input_output_theories", &vnnlib::solver::Solver::supportsMultipleInputOutputTheories)
-		.def("supports_multiple_network_theories", &vnnlib::solver::Solver::supportsMultipleNetworkTheories)
-		.def("supports_multiple_node_comparison_theories", &vnnlib::solver::Solver::supportsMultipleNodeComparisonTheories)
-		.def("supports_arithmetic_complexity_theories", &vnnlib::solver::Solver::supportsArithmeticComplexityTheories)
-		.def("supports_optimised_disjunctive_reasoning", &vnnlib::solver::Solver::supportsOptimisedDisjunctiveReasoning)
-		.def("supports_serialise_assignments", &vnnlib::solver::Solver::supportsSerialiseAssignments);
+			py::arg("timeout") = std::nullopt,
+			release_gil())
+		.def("supports_onnx_opset_versions", &vnnlib::solver::Solver::supportsOnnxOpsetVersions, release_gil())
+		.def("supports_onnx_element_types", &vnnlib::solver::Solver::supportsOnnxElementTypes, release_gil())
+		.def("supports_onnx_operators", &vnnlib::solver::Solver::supportsOnnxOperators, release_gil())
+		.def("supports_vnnlib_versions", &vnnlib::solver::Solver::supportsVNNLibVersions, release_gil())
+		.def("supports_hidden_node_theories", &vnnlib::solver::Solver::supportsHiddenNodeTheories, release_gil())
+		.def("supports_multiple_input_output_theories", &vnnlib::solver::Solver::supportsMultipleInputOutputTheories, release_gil())
+		.def("supports_multiple_network_theories", &vnnlib::solver::Solver::supportsMultipleNetworkTheories, release_gil())
+		.def("supports_multiple_node_comparison_theories", &vnnlib::solver::Solver::supportsMultipleNodeComparisonTheories, release_gil())
+		.def("supports_arithmetic_complexity_theories", &vnnlib::solver::Solver::supportsArithmeticComplexityTheories, release_gil())
+		.def("supports_optimised_disjunctive_reasoning", &vnnlib::solver::Solver::supportsOptimisedDisjunctiveReasoning, release_gil())
+		.def("supports_serialise_assignments", &vnnlib::solver::Solver::supportsSerialiseAssignments, release_gil());
 
 	py::class_<TNode>(m, "Node")
 		.def("__str__", [](const TNode& n){ return n.toString(); })

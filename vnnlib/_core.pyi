@@ -8,6 +8,27 @@ from enum import Enum
 
 class VNNLibException(Exception): ...
 
+class SolverError(VNNLibException):
+    """Raised when a solver cannot be run or its output cannot be understood."""
+    reason: str
+    """A short description of what went wrong."""
+    executable: str
+    arguments: List[str]
+    """The command that was run, to allow the failure to be reproduced."""
+    stdout: str
+    stderr: str
+    exit_code: Optional[int]
+    """For `SolverExitedWithError`, the exit code (on Windows, crashes are NTSTATUS codes)."""
+    signal: Optional[int]
+    """For `SolverTerminatedBySignal`, the signal number."""
+    output_line: Optional[int]
+    """For `SolverOutputMalformed`, the 1-based line of stdout at fault, if a particular line is at fault."""
+
+class SolverLaunchFailed(SolverError): ...
+class SolverTerminatedBySignal(SolverError): ...
+class SolverExitedWithError(SolverError): ...
+class SolverOutputMalformed(SolverError): ...
+
 
 # --- Enums / Aliases --------------------------------------------------------
 
@@ -77,6 +98,22 @@ class VerificationResult(Enum):
     Unknown: VerificationResult
     TimedOut: VerificationResult
 
+class TensorAssignment:
+    @property
+    def name(self) -> str: ...
+    @property
+    def dtype(self) -> DType: ...
+    @property
+    def shape(self) -> List[int]: ...
+    @property
+    def values(self) -> List[str]: ...
+
+class VerificationResponse:
+    @property
+    def status(self) -> VerificationResult: ...
+    @property
+    def assignments(self) -> Optional[List[TensorAssignment]]: ...
+
 class HiddenNodeTheory(Enum):
     NH: HiddenNodeTheory
     H: HiddenNodeTheory
@@ -136,7 +173,7 @@ class Solver:
         query: str,
         networks: Dict[str, str],
         timeout: Optional[int] = ...,
-    ) -> VerificationResult: ...
+    ) -> VerificationResponse: ...
     def supports_onnx_opset_versions(self) -> OpsetRange: ...
     def supports_onnx_element_types(self) -> List[DType]: ...
     def supports_onnx_operators(self) -> List[OperatorSupport]: ...
