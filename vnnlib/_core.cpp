@@ -72,6 +72,19 @@ PYBIND11_MODULE(_core, m) {
 		.value("Unknown", vnnlib::solver::VerificationResult::Unknown)
 		.value("TimedOut", vnnlib::solver::VerificationResult::TimedOut);
 
+	py::class_<vnnlib::solver::TensorAssignment>(m, "TensorAssignment")
+		.def_property_readonly("name", [](const vnnlib::solver::TensorAssignment& a){ return a.name; })
+		.def_property_readonly("dtype", [](const vnnlib::solver::TensorAssignment& a){ return a.dtype; })
+		.def_property_readonly("shape", [](const vnnlib::solver::TensorAssignment& a){ return a.shape; })
+		.def_property_readonly("values", [](const vnnlib::solver::TensorAssignment& a){ return a.values; })
+		.def("__repr__", [](const vnnlib::solver::TensorAssignment& a){
+			return "<TensorAssignment name='" + a.name + "' values=" + std::to_string(a.values.size()) + ">";
+		});
+
+	py::class_<vnnlib::solver::VerificationResponse>(m, "VerificationResponse")
+		.def_property_readonly("status", [](const vnnlib::solver::VerificationResponse& r){ return r.status; })
+		.def_property_readonly("assignments", [](const vnnlib::solver::VerificationResponse& r){ return r.assignments; });
+
 	py::enum_<vnnlib::solver::HiddenNodeTheory>(m, "HiddenNodeTheory")
 		.value("NH", vnnlib::solver::HiddenNodeTheory::NH)
 		.value("H", vnnlib::solver::HiddenNodeTheory::H);

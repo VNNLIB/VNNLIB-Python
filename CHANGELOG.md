@@ -1,3 +1,7 @@
+# Version 1.2.0
+
+* `vnnlib.solver.Solver.verify` now returns a `VerificationResponse` instead of a bare `VerificationResult`. The verification status is available as `response.status`, and for SAT results `response.assignments` holds the solver's counterexample.
+
 # Version 1.1.0
 
 * Added `vnnlib.query` as the new public namespace for the Python Query API. Existing root-level Query API names remain available for backwards compatibility and emit `DeprecationWarning`.

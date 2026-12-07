@@ -1,6 +1,8 @@
 from .._core import (
     Solver,
     VerificationResult,
+    VerificationResponse,
+    TensorAssignment,
     HiddenNodeTheory,
     MultipleInputOutputTheory,
     MultipleNetworkTheory,
@@ -15,6 +17,8 @@ from .._core import (
 __all__ = [
     "Solver",
     "VerificationResult",
+    "VerificationResponse",
+    "TensorAssignment",
     "HiddenNodeTheory",
     "MultipleInputOutputTheory",
     "MultipleNetworkTheory",

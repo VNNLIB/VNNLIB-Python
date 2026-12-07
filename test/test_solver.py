@@ -22,7 +22,6 @@ def get_test_solver():
 @pytest.mark.parametrize(
     "result, expected",
     [
-        ("sat", VerificationResult.Sat),
         ("unsat", VerificationResult.Unsat),
         ("unknown", VerificationResult.Unknown),
         ("timed-out", VerificationResult.TimedOut),
@@ -58,7 +57,10 @@ result = "{result}"
 
     solver = Solver(get_test_solver())
 
-    assert solver.verify(str(query), {}) == expected
+    response = solver.verify(str(query), {})
+
+    assert response.status == expected
+    assert response.assignments is None
 
 
 def test_verify_allows_stderr(tmp_path, monkeypatch):
@@ -85,6 +87,10 @@ version = "0.1.0"
 match = "*"
 result = "sat"
 stderr = "solver warning"
+
+[rules.assignments]
+X = [0.5]
+Y = [0.0]
 """
     )
 
@@ -92,7 +98,7 @@ stderr = "solver warning"
 
     solver = Solver(get_test_solver())
 
-    assert solver.verify(str(query), {}) == VerificationResult.Sat
+    assert solver.verify(str(query), {}).status == VerificationResult.Sat
 
 
 def test_verify_rejects_nonzero_exit(tmp_path, monkeypatch):
@@ -238,7 +244,7 @@ delay_seconds = 2
 
     solver = Solver(get_test_solver())
 
-    assert solver.verify(str(query), {}, 1) == VerificationResult.TimedOut
+    assert solver.verify(str(query), {}, 1).status == VerificationResult.TimedOut
 
 
 def test_verify_forwards_networks(tmp_path, monkeypatch):
@@ -270,6 +276,10 @@ result = "sat"
 
 [rules.model_element_types]
 X = "float32"
+
+[rules.assignments]
+X = [0.5]
+Y = [0.0]
 """
     )
 
@@ -280,10 +290,10 @@ X = "float32"
     assert solver.verify(
         str(query),
         {"f": str(model)},
-    ) == VerificationResult.Sat
+    ).status == VerificationResult.Sat
 
 
-def test_verify_ignores_assignment_output(tmp_path, monkeypatch):
+def test_verify_returns_assignments(tmp_path, monkeypatch):
     query = tmp_path / "query.vnnlib"
     query.write_text(
         """
@@ -320,10 +330,53 @@ Y = [0.0]
 
     solver = Solver(get_test_solver())
 
-    assert solver.verify(
+    response = solver.verify(
         str(query),
         {"f": str(model)},
-    ) == VerificationResult.Sat
+    )
+
+    assert response.status == VerificationResult.Sat
+    assert response.assignments is not None
+    assert [a.name for a in response.assignments] == ["X", "Y"]
+    assert [a.dtype for a in response.assignments] == [DType.F32, DType.F32]
+    assert [a.shape for a in response.assignments] == [[1], [1]]
+    assert [len(a.values) for a in response.assignments] == [1, 1]
+    assert float(response.assignments[0].values[0]) == 0.5
+    assert float(response.assignments[1].values[0]) == 0.0
+
+
+def test_verify_rejects_sat_without_assignments(tmp_path, monkeypatch):
+    query = tmp_path / "query.vnnlib"
+    query.write_text(
+        """
+(vnnlib-version <2.0>)
+(declare-network f
+    (declare-input X float32 [1])
+    (declare-output Y float32 [1])
+)
+(assert (<= X[0] 1.0))
+"""
+    )
+
+    config = tmp_path / "solver.toml"
+    config.write_text(
+        """
+[solver]
+name = "Test Solver"
+version = "0.1.0"
+
+[[rules]]
+match = "*"
+result = "sat"
+"""
+    )
+
+    monkeypatch.setenv("VNNLIB_TEST_SOLVER_CONFIG", str(config))
+
+    solver = Solver(get_test_solver())
+
+    with pytest.raises(VNNLibException):
+        solver.verify(str(query), {})
 
 
 SUPPORTS_CONFIG = """
