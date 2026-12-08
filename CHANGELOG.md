@@ -6,6 +6,10 @@
 
 * `vnnlib.solver.Solver` methods now raise a subclass of the new `vnnlib.solver.SolverError` (itself a `VNNLibException`) describing what went wrong: `SolverLaunchFailed`, `SolverTerminatedBySignal`, `SolverExitedWithError` or `SolverOutputMalformed`. The exception carries the command that was run (`executable`, `arguments`), the solver's `stdout` and `stderr`, and the `exit_code`, `signal` or malformed `output_line` where relevant.
 
+* The wheels now ship the `.pyi` type stubs. Previously only `py.typed` was included, so type checkers saw no types for the package.
+
+* All enums (`DType`, `SymbolKind`, `VerificationResult` and the theory enums) are now genuine `enum.Enum` subclasses.
+
 * Wheels are now built for 32-bit (`i686`) and ARM (`aarch64`) Linux. 32-bit Windows (`win32`) wheels are no longer built.
 
 # Version 1.1.0
