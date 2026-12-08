@@ -10,6 +10,8 @@
 
 * All enums (`DType`, `SymbolKind`, `VerificationResult` and the theory enums) are now genuine `enum.Enum` subclasses.
 
+* Wheels are now built for 32-bit (`i686`) and ARM (`aarch64`) Linux. 32-bit Windows (`win32`) wheels are no longer built.
+
 # Version 1.1.0
 
 * Added `vnnlib.query` as the new public namespace for the Python Query API. Existing root-level Query API names remain available for backwards compatibility and emit `DeprecationWarning`.
