@@ -5,12 +5,11 @@ A Python package for parsing and manipulating neural network properties in the u
 ## Features
 
 Features include:
-- Parsing: Convert VNN-LIB file or string into a type-checked AST
-- AST traversal: Access, traverse, and convert the AST back to a string.
-- Transformers:
-    - Linearise arithmetic expressions
-    - Convert boolean expressions to Disjunctive Normal Form (DNF)
-    - Transform spec to reachability format used in prior VNN-COMPs.
+- Query syntax AST
+- Query parsing
+- Query type-checking
+- Solver interface
+- Various utility functions (e.g. linearisation, disjunctive normal form conversion)
 
 ## Installation
 
@@ -36,7 +35,7 @@ for assertion in query.assertions:
 | VNNLIB-Python version | VNNLIB version |
 | --- | --- |
 | v1.2.0 | v2.0 - v2.1 |
-| v1.1.0 | v2.0 - v2.1 |
-| v1.0.1 | v2.0 - v2.1 |
-| v1.0 | v2.0 - v2.1 |
+| v1.1.0 | v2.0  |
+| v1.0.1 | v2.0 |
+| v1.0 | v2.0 |
 | v0.0.1 | v1.0 |
