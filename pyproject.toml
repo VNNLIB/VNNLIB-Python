@@ -11,8 +11,9 @@ name = "vnnlib"
 version = "1.2"
 description = "Python bindings for VNN-LIB parsing and AST manipulation"
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
 authors = [
+    {name = "Matthew Daggitt", email = "matthewdaggitt@gmail.com"},
     {name = "Allen Antony", email = "allenantony2001@gmail.com"},
 ]
 requires-python = ">=3.7"

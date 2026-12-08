@@ -2,8 +2,6 @@
 
 A Python package for parsing and manipulating neural network properties in the updated [VNN-LIB format](https://www.vnnlib.org/). 
 
-## Features
-
 Features include:
 - Query syntax AST
 - Query parsing
@@ -24,10 +22,24 @@ pip install vnnlib
 import vnnlib
 
 # Parse a VNN-LIB specification
-query = vnnlib.parse_query_file("path/to/spec.vnnlib")
+query = vnnlib.parse_query_file("my-query.vnnlib")
 
 for assertion in query.assertions:
     print(assertion)
+```
+
+`vnnlib.solver.Solver` can be used to invoke a VNN-LIB compliant solver. For example, to verify a query one can write:
+
+```python
+from vnnlib.solver import Solver
+
+solver = Solver("my-solver")
+result = solver.verify("my-query.vnnlib", {"N": "model.onnx"})
+print(result.status)
+
+if result.assignments is not None:
+    for tensor in result.assignments:
+        print(tensor.name, tensor.shape, tensor.values)
 ```
 
 ## Version compatibility
