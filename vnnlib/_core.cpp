@@ -192,10 +192,14 @@ PYBIND11_MODULE(_core, m) {
 
 	py::class_<vnnlib::solver::Solver>(m, "Solver")
 		.def(py::init<const std::string&>(), py::arg("executable"))
+		.def("name", &vnnlib::solver::Solver::name, release_gil())
+		.def("version", &vnnlib::solver::Solver::version, release_gil())
 		.def("verify", &vnnlib::solver::Solver::verify,
 			py::arg("query"),
 			py::arg("networks"),
 			py::arg("timeout") = std::nullopt,
+			py::arg("unsat_proofs") = std::nullopt,
+			py::arg("extra_arguments") = std::vector<std::string>{},
 			release_gil())
 		.def("supports_onnx_opset_versions", &vnnlib::solver::Solver::supportsOnnxOpsetVersions, release_gil())
 		.def("supports_onnx_element_types", &vnnlib::solver::Solver::supportsOnnxElementTypes, release_gil())
@@ -207,7 +211,10 @@ PYBIND11_MODULE(_core, m) {
 		.def("supports_multiple_node_comparison_theories", &vnnlib::solver::Solver::supportsMultipleNodeComparisonTheories, release_gil())
 		.def("supports_arithmetic_complexity_theories", &vnnlib::solver::Solver::supportsArithmeticComplexityTheories, release_gil())
 		.def("supports_optimised_disjunctive_reasoning", &vnnlib::solver::Solver::supportsOptimisedDisjunctiveReasoning, release_gil())
-		.def("supports_serialise_assignments", &vnnlib::solver::Solver::supportsSerialiseAssignments, release_gil());
+		.def("supports_serialise_assignments", &vnnlib::solver::Solver::supportsSerialiseAssignments, release_gil())
+		.def("supports_unsat_proofs", &vnnlib::solver::Solver::supportsUnsatProofs, release_gil())
+		.def("supports_onnx_operators_unsat_proofs", &vnnlib::solver::Solver::supportsOnnxOperatorsUnsatProofs, release_gil())
+		.def("supports_non_standard", &vnnlib::solver::Solver::supportsNonStandard, py::arg("capability"), release_gil());
 
 	py::class_<TNode>(m, "Node")
 		.def("__str__", [](const TNode& n){ return n.toString(); })

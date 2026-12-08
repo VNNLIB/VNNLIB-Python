@@ -181,12 +181,24 @@ class OperatorSupport:
 
 class Solver:
     def __init__(self, executable: str) -> None: ...
+    def name(self) -> str:
+        """The solver's full name (`<solver> --name`), which may differ from the executable's name."""
+    def version(self) -> str:
+        """The solver's version (`<solver> --version`)."""
     def verify(
         self,
         query: str,
         networks: Dict[str, str],
         timeout: Optional[int] = ...,
-    ) -> VerificationResponse: ...
+        unsat_proofs: Optional[str] = ...,
+        extra_arguments: List[str] = ...,
+    ) -> VerificationResponse:
+        """Run `<solver> verify` on the query.
+
+        `unsat_proofs` is the path the solver should write a proof of unsatisfiability to, should the query be
+        unsatisfiable. `extra_arguments` are non-standard arguments, passed to the solver verbatim after the
+        standard ones.
+        """
     def supports_onnx_opset_versions(self) -> OpsetRange: ...
     def supports_onnx_element_types(self) -> List[DType]: ...
     def supports_onnx_operators(self) -> List[OperatorSupport]: ...
@@ -198,6 +210,13 @@ class Solver:
     def supports_arithmetic_complexity_theories(self) -> List[ArithmeticComplexityTheory]: ...
     def supports_optimised_disjunctive_reasoning(self) -> bool: ...
     def supports_serialise_assignments(self) -> bool: ...
+    def supports_unsat_proofs(self) -> bool: ...
+    def supports_onnx_operators_unsat_proofs(self) -> List[OperatorSupport]: ...
+    def supports_non_standard(self, capability: str) -> List[str]:
+        """Query a capability not defined by the standard, e.g. `"--gpu"`, passed to the solver verbatim.
+
+        Returns the lines of the solver's output.
+        """
 
 
 Shape = List[int]
