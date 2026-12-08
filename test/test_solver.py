@@ -652,3 +652,69 @@ crash = true
 
     with pytest.raises((SolverTerminatedBySignal, SolverExitedWithError)):
         solver.supports_onnx_opset_versions()
+
+
+def test_name_and_version(tmp_path, monkeypatch):
+    solver = get_supports_solver(tmp_path, monkeypatch)
+
+    assert solver.name() == "Test Solver"
+    assert solver.version() == "0.1.0"
+
+
+def test_name_rejects_malformed_output(tmp_path, monkeypatch):
+    solver = get_supports_solver(
+        tmp_path,
+        monkeypatch,
+        """
+[injection]
+raw_stdout = "Test\\nSolver\\n"
+""",
+    )
+
+    with pytest.raises(SolverOutputMalformed) as error:
+        solver.name()
+
+    assert "expected a single line" in error.value.reason
+
+
+def test_verify_forwards_unsat_proofs_and_extra_arguments():
+    solver = Solver("definitely-not-a-real-vnnlib-solver")
+
+    with pytest.raises(SolverLaunchFailed) as error:
+        solver.verify(
+            "query.vnnlib",
+            {},
+            unsat_proofs="proof.out",
+            extra_arguments=["--flag", "value"],
+        )
+
+    assert error.value.arguments == [
+        "verify",
+        "query.vnnlib",
+        "--unsat-proofs",
+        "proof.out",
+        "--flag",
+        "value",
+    ]
+
+
+@pytest.mark.parametrize(
+    "call, arguments",
+    [
+        (lambda solver: solver.name(), ["--name"]),
+        (lambda solver: solver.version(), ["--version"]),
+        (lambda solver: solver.supports_unsat_proofs(), ["supports", "--unsat-proofs"]),
+        (
+            lambda solver: solver.supports_onnx_operators_unsat_proofs(),
+            ["supports", "--onnx-operators-unsat-proofs"],
+        ),
+        (lambda solver: solver.supports_non_standard("--gpu"), ["supports", "--gpu"]),
+    ],
+)
+def test_new_methods_pass_expected_arguments(call, arguments):
+    solver = Solver("definitely-not-a-real-vnnlib-solver")
+
+    with pytest.raises(SolverLaunchFailed) as error:
+        call(solver)
+
+    assert error.value.arguments == arguments
