@@ -9,7 +9,9 @@ The reachability format represents verification problems as:
 2. Output constraints as polytopes in the form Ay ≤ b
 """
 
-from .._core import Polytope, SpecCase, transform_to_compat
+from typing import List
+
+from .._core import Polytope, Query, SpecCase, transform_to_compat
 
 __all__ = [
     "Polytope",
@@ -17,7 +19,7 @@ __all__ = [
     "transform",
 ]
 
-def transform(query):
+def transform(query: Query) -> List[SpecCase]:
     """
     Transform a VNNLib Query to reachability format.
     

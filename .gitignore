@@ -8,6 +8,4 @@ dist/
 *.so
 wheelhouse/
 
-*.pyi
-
 venv/

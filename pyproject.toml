@@ -1,9 +1,7 @@
 [build-system]
 requires = [
     "scikit-build-core",
-    "setuptools>=65",
-    "wheel",
-    "pybind11>=2.6.0",
+    "pybind11>=3.0",
     "cmake>=3.16"
 ]
 build-backend = "scikit_build_core.build"
@@ -18,9 +16,7 @@ authors = [
     {name = "Allen Antony", email = "allenantony2001@gmail.com"},
 ]
 requires-python = ">=3.7"
-dependencies = [
-    "pybind11>=2.6.0",
-]
+dependencies = []
 
 [project.optional-dependencies]
 test = [
@@ -28,10 +24,5 @@ test = [
     "vnnlib-test-solver==2.0.1",
 ]
 
-[tool.setuptools]
-packages = ["vnnlib"]
-zip-safe = false
-include-package-data = true
-
-[tool.setuptools.package-data]
-vnnlib = ["py.typed", "*.pyi"]
+[tool.scikit-build]
+wheel.exclude = ["vnnlib/_core.cpp"]

@@ -6,6 +6,10 @@
 
 * `vnnlib.solver.Solver` methods now raise a subclass of the new `vnnlib.solver.SolverError` (itself a `VNNLibException`) describing what went wrong: `SolverLaunchFailed`, `SolverTerminatedBySignal`, `SolverExitedWithError` or `SolverOutputMalformed`. The exception carries the command that was run (`executable`, `arguments`), the solver's `stdout` and `stderr`, and the `exit_code`, `signal` or malformed `output_line` where relevant.
 
+* The wheels now ship the `.pyi` type stubs. Previously only `py.typed` was included, so type checkers saw no types for the package.
+
+* All enums (`DType`, `SymbolKind`, `VerificationResult` and the theory enums) are now genuine `enum.Enum` subclasses.
+
 # Version 1.1.0
 
 * Added `vnnlib.query` as the new public namespace for the Python Query API. Existing root-level Query API names remain available for backwards compatibility and emit `DeprecationWarning`.

@@ -57,7 +57,7 @@ jobs:
 
   deploy:
     name: Deploy wheels to PyPI or TestPyPI
-    needs: build-wheels
+    needs: [build-wheels]
     # Wheels are built on every push/PR, but only published for releases or
     # when explicitly requested for TestPyPI via a manual run.
     if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_testpypi)

@@ -1,5 +1,6 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#include <pybind11/native_enum.h>
 #include <memory>
 #include <exception>
 #include <string>
@@ -75,7 +76,7 @@ PYBIND11_MODULE(_core, m) {
 	});
 
 	// Helper Types
-	py::enum_<TDataType>(m, "DType")
+	py::native_enum<TDataType>(m, "DType", "enum.Enum")
 		.value("Real", TDataType::Real)
 		.value("F16", TDataType::F16).value("F32", TDataType::F32).value("F64", TDataType::F64).value("BF16", TDataType::BF16)
 		.value("F8E4M3FN", TDataType::F8E4M3FN).value("F8E5M2", TDataType::F8E5M2)
@@ -88,34 +89,42 @@ PYBIND11_MODULE(_core, m) {
 		.value("Unknown", TDataType::Unknown)
 		.value("NegativeIntConstant", TDataType::NegativeIntConstant)
 		.value("PositiveIntConstant", TDataType::PositiveIntConstant)
-		.value("FloatConstant", TDataType::FloatConstant);
+		.value("FloatConstant", TDataType::FloatConstant)
+		.finalize();
 
 	// --- Query theory sets (VNN-LIB 2.0, section 4.1). Registered under their C++ names because the solver
 	// bindings already use HiddenNodeTheory and ArithmeticComplexityTheory; vnnlib.query exports the friendly names. ---
-	py::enum_<THiddenNode>(m, "THiddenNode")
-		.value("NH", THiddenNode::NH).value("H", THiddenNode::H);
-	py::enum_<TInputOutput>(m, "TInputOutput")
-		.value("SIO", TInputOutput::SIO).value("MIO", TInputOutput::MIO);
-	py::enum_<TMultipleNetworks>(m, "TMultipleNetworks")
+	py::native_enum<THiddenNode>(m, "THiddenNode", "enum.Enum")
+		.value("NH", THiddenNode::NH).value("H", THiddenNode::H)
+		.finalize();
+	py::native_enum<TInputOutput>(m, "TInputOutput", "enum.Enum")
+		.value("SIO", TInputOutput::SIO).value("MIO", TInputOutput::MIO)
+		.finalize();
+	py::native_enum<TMultipleNetworks>(m, "TMultipleNetworks", "enum.Enum")
 		.value("SNET", TMultipleNetworks::SNET).value("MENET", TMultipleNetworks::MENET)
-		.value("MINET", TMultipleNetworks::MINET).value("MNET", TMultipleNetworks::MNET);
-	py::enum_<TMultipleNodeComparisons>(m, "TMultipleNodeComparisons")
-		.value("SNC", TMultipleNodeComparisons::SNC).value("MNC", TMultipleNodeComparisons::MNC);
-	py::enum_<TArithmeticComplexity>(m, "TArithmeticComplexity")
+		.value("MINET", TMultipleNetworks::MINET).value("MNET", TMultipleNetworks::MNET)
+		.finalize();
+	py::native_enum<TMultipleNodeComparisons>(m, "TMultipleNodeComparisons", "enum.Enum")
+		.value("SNC", TMultipleNodeComparisons::SNC).value("MNC", TMultipleNodeComparisons::MNC)
+		.finalize();
+	py::native_enum<TArithmeticComplexity>(m, "TArithmeticComplexity", "enum.Enum")
 		.value("BND", TArithmeticComplexity::BND).value("OUTC", TArithmeticComplexity::OUTC)
-		.value("LIN", TArithmeticComplexity::LIN).value("POLY", TArithmeticComplexity::POLY);
+		.value("LIN", TArithmeticComplexity::LIN).value("POLY", TArithmeticComplexity::POLY)
+		.finalize();
 
-	py::enum_<SymbolKind>(m, "SymbolKind")
+	py::native_enum<SymbolKind>(m, "SymbolKind", "enum.Enum")
 		.value("Input", SymbolKind::Input)
 		.value("Hidden", SymbolKind::Hidden)
 		.value("Output", SymbolKind::Output)
-		.value("Unknown", SymbolKind::Unknown);
+		.value("Unknown", SymbolKind::Unknown)
+		.finalize();
 
-	py::enum_<vnnlib::solver::VerificationResult>(m, "VerificationResult")
+	py::native_enum<vnnlib::solver::VerificationResult>(m, "VerificationResult", "enum.Enum")
 		.value("Sat", vnnlib::solver::VerificationResult::Sat)
 		.value("Unsat", vnnlib::solver::VerificationResult::Unsat)
 		.value("Unknown", vnnlib::solver::VerificationResult::Unknown)
-		.value("TimedOut", vnnlib::solver::VerificationResult::TimedOut);
+		.value("TimedOut", vnnlib::solver::VerificationResult::TimedOut)
+		.finalize();
 
 	py::class_<vnnlib::solver::TensorAssignment>(m, "TensorAssignment")
 		.def_property_readonly("name", [](const vnnlib::solver::TensorAssignment& a){ return a.name; })
@@ -130,29 +139,34 @@ PYBIND11_MODULE(_core, m) {
 		.def_property_readonly("status", [](const vnnlib::solver::VerificationResponse& r){ return r.status; })
 		.def_property_readonly("assignments", [](const vnnlib::solver::VerificationResponse& r){ return r.assignments; });
 
-	py::enum_<vnnlib::solver::HiddenNodeTheory>(m, "HiddenNodeTheory")
+	py::native_enum<vnnlib::solver::HiddenNodeTheory>(m, "HiddenNodeTheory", "enum.Enum")
 		.value("NH", vnnlib::solver::HiddenNodeTheory::NH)
-		.value("H", vnnlib::solver::HiddenNodeTheory::H);
+		.value("H", vnnlib::solver::HiddenNodeTheory::H)
+		.finalize();
 
-	py::enum_<vnnlib::solver::MultipleInputOutputTheory>(m, "MultipleInputOutputTheory")
+	py::native_enum<vnnlib::solver::MultipleInputOutputTheory>(m, "MultipleInputOutputTheory", "enum.Enum")
 		.value("SIO", vnnlib::solver::MultipleInputOutputTheory::SIO)
-		.value("MIO", vnnlib::solver::MultipleInputOutputTheory::MIO);
+		.value("MIO", vnnlib::solver::MultipleInputOutputTheory::MIO)
+		.finalize();
 
-	py::enum_<vnnlib::solver::MultipleNetworkTheory>(m, "MultipleNetworkTheory")
+	py::native_enum<vnnlib::solver::MultipleNetworkTheory>(m, "MultipleNetworkTheory", "enum.Enum")
 		.value("SNET", vnnlib::solver::MultipleNetworkTheory::SNET)
 		.value("MENET", vnnlib::solver::MultipleNetworkTheory::MENET)
 		.value("MINET", vnnlib::solver::MultipleNetworkTheory::MINET)
-		.value("MNET", vnnlib::solver::MultipleNetworkTheory::MNET);
+		.value("MNET", vnnlib::solver::MultipleNetworkTheory::MNET)
+		.finalize();
 
-	py::enum_<vnnlib::solver::MultipleNodeComparisonTheory>(m, "MultipleNodeComparisonTheory")
+	py::native_enum<vnnlib::solver::MultipleNodeComparisonTheory>(m, "MultipleNodeComparisonTheory", "enum.Enum")
 		.value("SNC", vnnlib::solver::MultipleNodeComparisonTheory::SNC)
-		.value("MNC", vnnlib::solver::MultipleNodeComparisonTheory::MNC);
+		.value("MNC", vnnlib::solver::MultipleNodeComparisonTheory::MNC)
+		.finalize();
 
-	py::enum_<vnnlib::solver::ArithmeticComplexityTheory>(m, "ArithmeticComplexityTheory")
+	py::native_enum<vnnlib::solver::ArithmeticComplexityTheory>(m, "ArithmeticComplexityTheory", "enum.Enum")
 		.value("BND", vnnlib::solver::ArithmeticComplexityTheory::BND)
 		.value("OUTC", vnnlib::solver::ArithmeticComplexityTheory::OUTC)
 		.value("LIN", vnnlib::solver::ArithmeticComplexityTheory::LIN)
-		.value("POLY", vnnlib::solver::ArithmeticComplexityTheory::POLY);
+		.value("POLY", vnnlib::solver::ArithmeticComplexityTheory::POLY)
+		.finalize();
 
 	py::class_<vnnlib::solver::SemanticVersion>(m, "SemanticVersion")
 		.def_property_readonly("major", [](const vnnlib::solver::SemanticVersion& version){ return version.major; })
